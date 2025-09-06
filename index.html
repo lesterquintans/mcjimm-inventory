@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MCJIMM Inventory</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        @media print {
+            .no-print {
+                display: none;
+            }
+        }
+    </style>
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+
+    <script>
+        // PASTE YOUR FIREBASE CONFIGURATION HERE
+        // It will look similar to the code below, but with your unique keys
+        const firebaseConfig = {
+            apiKey: "AIzaSyCPIw10keDc-lPd6ojJPO-R0T-zKwqJNPo",
+            authDomain: "mcjimm-inventory-app.firebaseapp.com",
+            projectId: "mcjimm-inventory-app",
+            storageBucket: "mcjimm-inventory-app.firebasestorage.app",
+            messagingSenderId: "896163691558",
+            appId: "Y1:896163691558:web:aeccbf8f179e12e887fae7",
+            measurementId: "G-TBQT0DPFLS"
+
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+    </script>
+</head>
+<body class="bg-slate-50 text-gray-800 p-4 min-h-screen flex flex-col">
+    <main class="container mx-auto max-w-4xl flex flex-col flex-grow">
+        <h1 class="text-4xl font-extrabold text-center text-teal-700 mt-4 mb-8">
+            <span class="mr-2">&#x1F4E6;</span> MCJIMM Inventory
+        </h1>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 mb-6 no-print">
+            <div class="bg-white p-4 rounded-xl shadow-md border border-gray-200 text-center transform transition-transform hover:scale-105">
+                <h2 class="text-sm text-slate-500 font-semibold uppercase">Total Items</h2>
+                <p id="total-items" class="text-3xl font-bold text-teal-600 mt-1">0</p>
+            </div>
+            <div class="bg-white p-4 rounded-xl shadow-md border border-gray-200 text-center transform transition-transform hover:scale-105">
+                <h2 class="text-sm text-slate-500 font-semibold uppercase">Items Sold</h2>
+                <p id="sold-count" class="text-3xl font-bold text-gray-700 mt-1">0</p>
+            </div>
+            <div class="bg-white p-4 rounded-xl shadow-md border border-gray-200 text-center transform transition-transform hover:scale-105">
+                <h2 class="text-sm text-slate-500 font-semibold uppercase">Total Value</h2>
+                <p id="total-value" class="text-3xl font-bold text-indigo-600 mt-1">₱0.00</p>
+            </div>
+            <div class="bg-white p-4 rounded-xl shadow-md border border-gray-200 text-center transform transition-transform hover:scale-105">
+                <h2 class="text-sm text-slate-500 font-semibold uppercase">Regular Sold</h2>
+                <p id="regular-sold-count" class="text-3xl font-bold text-teal-600 mt-1">0</p>
+            </div>
+            <div class="bg-white p-4 rounded-xl shadow-md border border-gray-200 text-center transform transition-transform hover:scale-105">
+                <h2 class="text-sm text-slate-500 font-semibold uppercase">Sale Sold</h2>
+                <p id="sale-sold-count" class="text-3xl font-bold text-rose-500 mt-1">0</p>
+            </div>
+            <div class="bg-white p-4 rounded-xl shadow-md border border-gray-200 text-center transform transition-transform hover:scale-105">
+                <h2 class="text-sm text-slate-500 font-semibold uppercase">Regular Value</h2>
+                <p id="regular-value" class="text-3xl font-bold text-indigo-600 mt-1">₱0.00</p>
+            </div>
+            <div class="bg-white p-4 rounded-xl shadow-md border border-gray-200 text-center transform transition-transform hover:scale-105">
+                <h2 class="text-sm text-slate-500 font-semibold uppercase">Sale Value</h2>
+                <p id="sale-value" class="text-3xl font-bold text-indigo-600 mt-1">₱0.00</p>
+            </div>
+        </div>
+
+        <div class="bg-white p-6 rounded-xl shadow-md border border-gray-200 mb-6 no-print">
+            <h2 class="text-2xl font-bold text-gray-700 mb-4">Filter Items</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div>
+                    <label for="status-filter" class="block text-sm font-medium text-gray-700">Item Status</label>
+                    <select id="status-filter" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-teal-500 focus:border-teal-500 sm:text-sm rounded-md">
+                        <option value="all">All</option>
+                        <option value="Regular">Regular</option>
+                        <option value="Sale">Sale</option>
+                    </select>
+                </div>
+                <div class="flex items-end">
+                    <div class="flex items-center">
+                        <input id="low-stock-filter" type="checkbox" class="h-4 w-4 text-teal-600 focus:ring-teal-500 border-gray-300 rounded">
+                        <label for="low-stock-filter" class="ml-2 block text-sm font-medium text-gray-700">Low Stock</label>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="bg-white p-6 rounded-xl shadow-md border border-gray-200 mb-6 lg:col-span-1 no-print">
+                <h2 class="text-2xl font-bold text-gray-700 mb-4">Add / Edit Item</h2>
+                <form id="item-form" class="flex flex-col gap-4">
+                    <input type="hidden" id="item-id">
+                    <div>
+                        <label for="item-name" class="block text-sm font-medium text-gray-700">Item Name</label>
+                        <input type="text" id="item-name" placeholder="E.g., T-shirt" required class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-teal-500 focus:ring-teal-500">
+                    </div>
+                    <div>
+                        <label for="item-price" class="block text-sm font-medium text-gray-700">Price</label>
+                        <input type="number" step="0.01" id="item-price" min="0" placeholder="9.99" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-teal-500 focus:ring-teal-500">
+                    </div>
+                    <div>
+                        <label for="item-color" class="block text-sm font-medium text-gray-700">Color</label>
+                        <select id="item-color" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-teal-500 focus:ring-teal-500">
+                            <option value="brown">Brown</option>
+                            <option value="black">Black</option>
+                            <option value="tan">Tan</option>
+                            <option value="grey">Grey</option>
+                            <option value="blue">Blue</option>
+                            <option value="assorted">Assorted</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Size</label>
+                        <div id="size-checkboxes" class="grid grid-cols-4 gap-2">
+                            <div class="flex items-center">
+                                <input type="checkbox" id="size-na" name="item-size" value="N/A" class="h-4 w-4 text-teal-600 border-gray-300 rounded focus:ring-teal-500">
+                                <label for="size-na" class="ml-2 text-sm text-gray-700">N/A</label>
+                            </div>
+                            <div class="flex items-center">
+                                <input type="checkbox" id="size-20" name="item-size" value="20" class="h-4 w-4 text-teal-600 border-gray-300 rounded focus:ring-teal-500">
+                                <label for="size-20" class="ml-2 text-sm text-gray-700">20</label>
+                            </div>
+                            <div class="flex items-center">
+                                <input type="checkbox" id="size-22" name="item-size" value="22" class="h-4 w-4 text-teal-600 border-gray-300 rounded focus:ring-teal-500">
+                                <label for="size-22" class="ml-2 text-sm text-gray-700">22</label>
+                            </div>
+                            <div class="flex items-center">
+                                <input type="checkbox" id="size-24" name="item-size" value="24" class="h-4 w-4 text-teal-600 border-gray-300 rounded focus:ring-teal-500">
+                                <label for="size-24" class="ml-2 text-sm text-gray-700">24</label>
+                            </div>
+                            <div class="flex items-center">
+                                <input type="checkbox" id="size-26" name="item-size" value="26" class="h-4 w-4 text-teal-600 border-gray-300 rounded focus:ring-teal-500">
+                                <label for="size-26" class="ml-2 text-sm text-gray-700">26</label>
+                            </div>
+                            <div class="flex items-center">
+                                <input type="checkbox" id="size-28" name="item-size" value="28" class="h-4 w-4 text-teal-600 border-gray-300 rounded focus:ring-teal-500">
+                                <label for="size-28" class="ml-2 text-sm text-gray-700">28</label>
+                            </div>
+                            <div class="flex items-center">
+                                <input type="checkbox" id="size-30" name="item-size" value="30" class="h-4 w-4 text-teal-600 border-gray-300 rounded focus:ring-teal-500">
+                                <label for="size-30" class="ml-2 text-sm text-gray-700">30</label>
+                            </div>
+                            <div class="flex items-center">
+                                <input type="checkbox" id="size-32" name="item-size" value="32" class="h-4 w-4 text-teal-600 border-gray-300 rounded focus:ring-teal-500">
+                                <label for="size-32" class="ml-2 text-sm text-gray-700">32</label>
+                            </div>
+                            <div class="flex items-center">
+                                <input type="checkbox" id="size-34" name="item-size" value="34" class="h-4 w-4 text-teal-600 border-gray-300 rounded focus:ring-teal-500">
+                                <label for="size-34" class="ml-2 text-sm text-gray-700">34</label>
+                            </div>
+                            <div class="flex items-center">
+                                <input type="checkbox" id="size-36" name="item-size" value="36" class="h-4 w-4 text-teal-600 border-gray-300 rounded focus:ring-teal-500">
+                                <label for="size-36" class="ml-2 text-sm text-gray-700">36</label>
+                            </div>
+                            <div class="flex items-center">
+                                <input type="checkbox" id="size-38" name="item-size" value="38" class="h-4 w-4 text-teal-600 border-gray-300 rounded focus:ring-teal-500">
+                                <label for="size-38" class="ml-2 text-sm text-gray-700">38</label>
+                            </div>
+                            <div class="flex items-center">
+                                <input type="checkbox" id="size-40" name="item-size" value="40" class="h-4 w-4 text-teal-600 border-gray-300 rounded focus:ring-teal-500">
+                                <label for="size-40" class="ml-2 text-sm text-gray-700">40</label>
+                            </div>
+                            <div class="flex items-center">
+                                <input type="checkbox" id="size-42" name="item-size" value="42" class="h-4 w-4 text-teal-600 border-gray-300 rounded focus:ring-teal-500">
+                                <label for="size-42" class="ml-2 text-sm text-gray-700">42</label>
+                            </div>
+                            <div class="flex items-center">
+                                <input type="checkbox" id="size-44" name="item-size" value="44" class="h-4 w-4 text-teal-600 border-gray-300 rounded focus:ring-teal-500">
+                                <label for="size-44" class="ml-2 text-sm text-gray-700">44</label>
+                            </div>
+                            <div class="flex items-center">
+                                <input type="checkbox" id="size-46" name="item-size" value="46" class="h-4 w-4 text-teal-600 border-gray-300 rounded focus:ring-teal-500">
+                                <label for="size-46" class="ml-2 text-sm text-gray-700">46</label>
+                            </div>
+                            <div class="flex items-center">
+                                <input type="checkbox" id="size-48" name="item-size" value="48" class="h-4 w-4 text-teal-600 border-gray-300 rounded focus:ring-teal-500">
+                                <label for="size-48" class="ml-2 text-sm text-gray-700">48</label>
+                            </div>
+                            <div class="flex items-center">
+                                <input type="checkbox" id="size-50" name="item-size" value="50" class="h-4 w-4 text-teal-600 border-gray-300 rounded focus:ring-teal-500">
+                                <label for="size-50" class="ml-2 text-sm text-gray-700">50</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <label for="item-quantity" class="block text-sm font-medium text-gray-700">Quantity</label>
+                        <input type="number" id="item-quantity" min="0" placeholder="50" required class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-teal-500 focus:ring-teal-500">
+                    </div>
+                     <div>
+                        <label for="item-sold" class="block text-sm font-medium text-gray-700">Sold</label>
+                        <input type="number" id="item-sold" min="0" placeholder="0" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-teal-500 focus:ring-teal-500">
+                    </div>
+                    <div>
+                        <label for="delivery-quantity" class="block text-sm font-medium text-gray-700">Delivery</label>
+                        <input type="number" id="delivery-quantity" min="0" placeholder="10" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-teal-500 focus:ring-teal-500">
+                    </div>
+                    <div>
+                        <label for="item-category" class="block text-sm font-medium text-gray-700">Category</label>
+                        <input type="text" id="item-category" placeholder="E.g., Apparel" class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-teal-500 focus:ring-teal-500">
+                    </div>
+                    <div class="lg:col-span-2">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Status</label>
+                        <div class="flex items-center space-x-4">
+                            <div>
+                                <input type="radio" id="status-regular" name="item-status" value="Regular" class="text-teal-600 focus:ring-teal-500 border-gray-300 rounded-full" checked>
+                                <label for="status-regular" class="ml-2 text-sm text-gray-700">Regular</label>
+                            </div>
+                            <div>
+                                <input type="radio" id="status-sale" name="item-status" value="Sale" class="text-teal-600 focus:ring-teal-500 border-gray-300 rounded-full">
+                                <label for="status-sale" class="ml-2 text-sm text-gray-700">Sale</label>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="submit" class="w-full bg-teal-600 text-white font-semibold py-3 px-4 rounded-lg shadow-md hover:bg-teal-700 transition-colors">
+                        Add Item
+                    </button>
+                </form>
+            </div>
+            
+            <div class="lg:col-span-2">
+                <div class="bg-white p-6 rounded-xl shadow-md border border-gray-200 mb-6 no-print">
+                    <h2 class="text-2xl font-bold text-gray-700 mb-4">Total Sales by Category</h2>
+                    <ul id="category-sales-summary" class="space-y-2">
+                        </ul>
+                </div>
+
+                <div class="bg-white p-6 rounded-xl shadow-md border border-gray-200 overflow-hidden">
+                    <h2 class="text-2xl font-bold text-gray-700 mb-4">Your Items</h2>
+                    <div class="relative mb-4 no-print">
+                        <input type="text" id="search-input" placeholder="Search by name, color, size, or category..." class="w-full rounded-lg border-gray-300 shadow-sm focus:border-teal-500 focus:ring-teal-500 pl-4 pr-10">
+                        <button id="clear-search" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-lg transition-colors hidden">&times;</button>
+                        <button id="print-btn" class="absolute right-0 top-1/2 -translate-y-1/2 bg-gray-200 text-gray-700 py-1 px-3 rounded-lg hover:bg-gray-300 transition-colors text-sm">Print</button>
+                    </div>
+                    <ul id="item-list" class="space-y-4">
+                        </ul>
+                    <p id="no-items-message" class="text-center text-gray-400 mt-8 hidden">
+                        No items found.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="mt-8 text-center text-gray-400 text-sm py-4 no-print">
+        Copyright 2025 Lester Quintans Malakas
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const form = document.getElementById('item-form');
+            const itemList = document.getElementById('item-list');
+            const categorySalesSummary = document.getElementById('category-sales-summary');
+            const totalItemsEl = document.getElementById('total-items');
+            const soldCountEl = document.getElementById('sold-count');
+            const totalValueEl = document.getElementById('total-value');
+            const regularSoldCountEl = document.getElementById('regular-sold-count');
+            const saleSoldCountEl = document.getElementById('sale-sold-count');
+            const regularValueEl = document.getElementById('regular-value');
+            const saleValueEl = document.getElementById('sale-value');
+            const noItemsMessage = document.getElementById('no-items-message');
+            const searchInput = document.getElementById('search-input');
+            const clearSearchBtn = document.getElementById('clear-search');
+            const printBtn = document.getElementById('print-btn');
+            
+            let inventory = [];
+            
+            const updateSummary = () => {
+                const totalItems = inventory.reduce((total, item) => total + (item.quantity || 0), 0);
+                totalItemsEl.textContent = totalItems;
+                
+                const soldCount = inventory.reduce((total, item) => total + (item.sold || 0), 0);
+                soldCountEl.textContent = soldCount;
+
+                const totalValue = inventory.reduce((total, item) => total + ((item.quantity || 0) * (item.price || 0)), 0);
+                totalValueEl.textContent = `₱${totalValue.toFixed(2)}`;
+
+                const regularItems = inventory.filter(item => item.itemStatus === 'Regular');
+                const saleItems = inventory.filter(item => item.itemStatus === 'Sale');
+
+                const regularSoldCount = regularItems.reduce((total, item) => total + (item.sold || 0), 0);
+                regularSoldCountEl.textContent = regularSoldCount;
+
+                const saleSoldCount = saleItems.reduce((total, item) => total + (item.sold || 0), 0);
+                saleSoldCountEl.textContent = saleSoldCount;
+                
+                const regularValue = regularItems.reduce((total, item) => total + ((item.quantity || 0) * (item.price || 0)), 0);
+                regularValueEl.textContent = `₱${regularValue.toFixed(2)}`;
+
+                const saleValue = saleItems.reduce((total, item) => total + ((item.quantity || 0) * (item.price || 0)), 0);
+                saleValueEl.textContent = `₱${saleValue.toFixed(2)}`;
+
+                const categorySummaryData = inventory.reduce((acc, item) => {
+                    const category = item.category || 'Uncategorized';
+                    if (!acc[category]) {
+                        acc[category] = { sold: 0, salesValue: 0, stock: 0, stockValue: 0 };
+                    }
+                    acc[category].sold += item.sold || 0;
+                    acc[category].salesValue += (item.sold || 0) * (item.price || 0);
+                    acc[category].stock += item.quantity || 0;
+                    acc[category].stockValue += (item.quantity || 0) * (item.price || 0);
+                    return acc;
+                }, {});
+
+                categorySalesSummary.innerHTML = '';
+                for (const category in categorySummaryData) {
+                    const li = document.createElement('li');
+                    li.className = 'flex flex-col text-sm text-gray-700 p-2 border-b border-gray-100 last:border-b-0';
+                    li.innerHTML = `
+                        <span class="font-semibold text-gray-900">${category}</span>
+                        <span>Sold: <span class="font-bold text-gray-800">${categorySummaryData[category].sold} pcs</span></span>
+                        <span>Sales Value: <span class="font-bold text-gray-800">₱${categorySummaryData[category].salesValue.toFixed(2)}</span></span>
+                        <span>Stocks Available: <span class="font-bold text-gray-800">${categorySummaryData[category].stock} pcs</span></span>
+                        <span>Stocks Value: <span class="font-bold text-gray-800">₱${categorySummaryData[category].stockValue.toFixed(2)}</span></span>
+                    `;
+                    categorySalesSummary.appendChild(li);
+                }
+            };
+
+            const renderItems = (items) => {
+                inventory = items;
+                const searchTerm = searchInput.value.toLowerCase();
+                const statusFilter = document.getElementById('status-filter').value;
+                const lowStockFilter = document.getElementById('low-stock-filter').checked;
+
+                const filteredInventory = inventory.filter(item => {
+                    const matchesSearch = item.name.toLowerCase().includes(searchTerm) || 
+                        (item.color && item.color.toLowerCase().includes(searchTerm)) ||
+                        (item.size && item.size.some(s => s.toLowerCase().includes(searchTerm))) ||
+                        (item.category && item.category.toLowerCase().includes(searchTerm));
+
+                    const matchesStatus = statusFilter === 'all' || item.itemStatus === statusFilter;
+                    
+                    const isLowStock = item.quantity <= 10;
+                    const matchesLowStock = !lowStockFilter || isLowStock;
+
+                    return matchesSearch && matchesStatus && matchesLowStock;
+                });
+                
+                itemList.innerHTML = '';
+                if (filteredInventory.length === 0) {
+                    noItemsMessage.classList.remove('hidden');
+                } else {
+                    noItemsMessage.classList.add('hidden');
+                }
+
+                filteredInventory.forEach(item => {
+                    const li = document.createElement('li');
+                    
+                    li.className = `bg-white p-4 rounded-xl shadow-sm border border-gray-200 flex flex-col sm:flex-row justify-between sm:items-center transition-transform transform hover:scale-[1.01]`;
+                    li.innerHTML = `
+                        <div class="flex-grow">
+                            <p class="text-lg font-semibold">${item.name}</p>
+                             <div class="flex items-center gap-2 mt-1">
+                                <span class="text-white text-xs font-semibold px-2 py-1 rounded-full ${item.itemStatus === 'Sale' ? 'bg-rose-500' : 'bg-teal-500'}">
+                                    ${item.itemStatus.toUpperCase()}
+                                </span>
+                                <span class="text-sm text-gray-500 capitalize">${item.color} / ${item.size.join(', ')}</span>
+                            </div>
+                            <p class="text-sm text-gray-500 mt-1">
+                                Category: <span class="font-medium">${item.category || 'N/A'}</span>
+                            </p>
+                            <p class="text-sm text-gray-500 mt-1">
+                                In stock: <span class="font-medium">${item.quantity}</span>
+                                &bull; Price: <span class="font-medium">₱${(item.price || 0).toFixed(2)}</span>
+                                &bull; Sold: <span class="font-medium">${item.sold || 0}</span>
+                            </p>
+                            <p class="text-sm text-gray-500 mt-1">
+                                Delivered: <span class="font-medium">${item.deliveryQuantity || 0}</span>
+                            </p>
+                        </div>
+                        <div class="flex flex-row flex-wrap items-center justify-end sm:flex-col sm:items-end mt-4 sm:mt-0 gap-2 no-print">
+                            <div class="flex gap-2">
+                                <button data-id="${item.id}" class="sell-btn w-16 h-10 flex items-center justify-center bg-red-500 text-white rounded-lg shadow hover:bg-red-600 transition-colors text-sm">
+                                    Sell
+                                </button>
+                                <button data-id="${item.id}" class="return-btn w-16 h-10 flex items-center justify-center bg-yellow-500 text-white rounded-lg shadow hover:bg-yellow-600 transition-colors text-sm">
+                                    Return
+                                </button>
+                                <button data-id="${item.id}" class="deliver-btn w-16 h-10 flex items-center justify-center bg-green-500 text-white rounded-lg shadow hover:bg-green-600 transition-colors text-sm">
+                                    Add
+                                </button>
+                            </div>
+                            <div class="flex gap-2 mt-2">
+                                <button data-id="${item.id}" class="edit-btn w-16 h-10 flex items-center justify-center bg-blue-500 text-white rounded-lg shadow hover:bg-blue-600 transition-colors text-sm">
+                                    Edit
+                                </button>
+                                <button data-id="${item.id}" class="delete-btn w-16 h-10 flex items-center justify-center bg-gray-500 text-white rounded-lg shadow hover:bg-gray-600 transition-colors text-sm">
+                                    Del
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                    itemList.appendChild(li);
+                });
+                updateSummary();
+            };
+            
+            form.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const id = document.getElementById('item-id').value;
+                const name = document.getElementById('item-name').value;
+                const price = parseFloat(document.getElementById('item-price').value) || 0;
+                const color = document.getElementById('item-color').value;
+                const size = Array.from(document.querySelectorAll('input[name="item-size"]:checked')).map(cb => cb.value);
+                const quantity = parseInt(document.getElementById('item-quantity').value) || 0;
+                const sold = parseInt(document.getElementById('item-sold').value) || 0;
+                const deliveryQuantity = parseInt(document.getElementById('delivery-quantity').value) || 0;
+                const category = document.getElementById('item-category').value;
+                const itemStatus = document.querySelector('input[name="item-status"]:checked').value;
+                
+                const newItem = {
+                    name, price, color, size, quantity, sold, deliveryQuantity, category, itemStatus
+                };
+
+                if (id) {
+                    db.collection("items").doc(id).set(newItem, { merge: true });
+                } else {
+                    db.collection("items").add(newItem);
+                }
+                
+                form.reset();
+                document.getElementById('item-id').value = '';
+                document.getElementById('item-form').querySelector('button[type="submit"]').textContent = 'Add Item';
+                document.querySelectorAll('input[name="item-size"]').forEach(cb => cb.checked = false);
+                document.querySelector('input[name="item-status"][value="Regular"]').checked = true;
+            });
+
+            itemList.addEventListener('click', (e) => {
+                const targetBtn = e.target.closest('button');
+                if (!targetBtn) return;
+                
+                const id = targetBtn.dataset.id;
+
+                if (targetBtn.classList.contains('delete-btn')) {
+                    db.collection("items").doc(id).delete();
+                } else if (targetBtn.classList.contains('edit-btn')) {
+                    const item = inventory.find(i => i.id === id);
+                    if (!item) return;
+
+                    document.getElementById('item-id').value = item.id;
+                    document.getElementById('item-name').value = item.name;
+                    document.getElementById('item-price').value = item.price;
+                    document.getElementById('item-color').value = item.color;
+                    document.getElementById('item-quantity').value = item.quantity;
+                    document.getElementById('item-sold').value = item.sold;
+                    document.getElementById('delivery-quantity').value = item.deliveryQuantity;
+                    document.getElementById('item-category').value = item.category;
+                    
+                    document.querySelector(`input[name="item-status"][value="${item.itemStatus}"]`).checked = true;
+
+                    document.querySelectorAll('input[name="item-size"]').forEach(cb => cb.checked = false);
+                    if (item.size && Array.isArray(item.size)) {
+                        item.size.forEach(s => {
+                            const sizeCb = document.querySelector(`input[name="item-size"][value="${s}"]`);
+                            if (sizeCb) {
+                                sizeCb.checked = true;
+                            }
+                        });
+                    }
+                    
+                    document.getElementById('item-form').querySelector('button[type="submit"]').textContent = 'Update Item';
+                } else if (targetBtn.classList.contains('sell-btn')) {
+                    const item = inventory.find(i => i.id === id);
+                    if (item.quantity > 0) {
+                        db.collection("items").doc(id).update({
+                            quantity: firebase.firestore.FieldValue.increment(-1),
+                            sold: firebase.firestore.FieldValue.increment(1)
+                        });
+                    }
+                } else if (targetBtn.classList.contains('deliver-btn')) {
+                    db.collection("items").doc(id).update({
+                        quantity: firebase.firestore.FieldValue.increment(1),
+                        deliveryQuantity: firebase.firestore.FieldValue.increment(1)
+                    });
+                } else if (targetBtn.classList.contains('return-btn')) {
+                    const item = inventory.find(i => i.id === id);
+                    if (item.sold > 0) {
+                        db.collection("items").doc(id).update({
+                            sold: firebase.firestore.FieldValue.increment(-1),
+                            quantity: firebase.firestore.FieldValue.increment(1)
+                        });
+                    }
+                }
+            });
+
+            searchInput.addEventListener('input', () => {
+                renderItems(inventory);
+                clearSearchBtn.classList.toggle('hidden', searchInput.value === '');
+            });
+            
+            clearSearchBtn.addEventListener('click', () => {
+                searchInput.value = '';
+                renderItems(inventory);
+                clearSearchBtn.classList.add('hidden');
+            });
+            
+            document.getElementById('status-filter').addEventListener('change', () => renderItems(inventory));
+            document.getElementById('low-stock-filter').addEventListener('change', () => renderItems(inventory));
+
+            printBtn.addEventListener('click', () => {
+                window.print();
+            });
+
+            // Real-time listener from Firestore
+            db.collection("items").onSnapshot(querySnapshot => {
+                const items = [];
+                querySnapshot.forEach(doc => {
+                    items.push({ id: doc.id, ...doc.data() });
+                });
+                renderItems(items);
+            });
+        });
+    </script>
+</body>
+</html>
